@@ -15,6 +15,7 @@ import { BroadcastsModule } from './modules/broadcasts/broadcasts.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -36,12 +37,19 @@ import { BillingModule } from './modules/billing/billing.module';
     ]),
     BullModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        redis: {
-          host: config.get<string>('redis.host'),
-          port: config.get<number>('redis.port'),
-        },
-      }),
+      useFactory: (config: ConfigService) => {
+        const url = config.get<string>('redis.url');
+        if (url?.length) {
+          return { redis: url };
+        }
+        return {
+          redis: {
+            host: config.get<string>('redis.host'),
+            port: config.get<number>('redis.port'),
+            maxRetriesPerRequest: null,
+          },
+        };
+      },
     }),
     AuthModule,
     UsersModule,
@@ -54,6 +62,7 @@ import { BillingModule } from './modules/billing/billing.module';
     ChatbotModule,
     AnalyticsModule,
     BillingModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

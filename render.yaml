@@ -1,0 +1,11 @@
+# https://render.com/docs/blueprint-spec
+# Set secrets in the Render dashboard: MONGODB_URI, JWT_SECRET, REDIS_URL, FRONTEND_URL, Meta, etc.
+
+services:
+  - type: web
+    name: autoconvo-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && NODE_OPTIONS=--max-old-space-size=1024 npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/v1/health

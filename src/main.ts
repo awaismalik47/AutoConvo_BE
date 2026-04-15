@@ -8,6 +8,32 @@ function normalizeOrigin(url: string): string {
   return url.trim().replace(/\/$/, '');
 }
 
+/** Fail fast with a clear Render/log message instead of obscure exit codes. */
+function assertRequiredEnv(): void {
+  const missing: string[] = [];
+  if (!process.env.MONGODB_URI?.trim()) {
+    missing.push('MONGODB_URI');
+  }
+  if (!process.env.JWT_SECRET?.trim()) {
+    missing.push('JWT_SECRET');
+  }
+  if (missing.length > 0) {
+    console.error(
+      `[FATAL] Missing required environment variables: ${missing.join(', ')}`,
+    );
+    process.exit(1);
+  }
+  if (
+    process.env.NODE_ENV === 'production' &&
+    !process.env.REDIS_URL?.trim() &&
+    (process.env.REDIS_HOST === '127.0.0.1' || !process.env.REDIS_HOST)
+  ) {
+    console.warn(
+      '[WARN] No REDIS_URL set; Bull will use localhost Redis. On Render, create a Redis instance and set REDIS_URL (internal URL), or queues will fail.',
+    );
+  }
+}
+
 /**
  * Respond to CORS preflight before anything else; echoes Access-Control-Request-Headers
  * so custom headers (e.g. ngrok, Authorization) always pass the browser check.
@@ -59,6 +85,7 @@ function preflightCorsMiddleware(
 }
 
 async function bootstrap() {
+  assertRequiredEnv();
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const configService = app.get(ConfigService);
 

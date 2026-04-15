@@ -19,6 +19,8 @@ export default () => ({
     oauthRedirectUri: process.env.META_OAUTH_REDIRECT_URI,
   },
   redis: {
+    /** Full URL from Render Redis, Upstash, etc. (preferred on PaaS) */
+    url: process.env.REDIS_URL,
     host: process.env.REDIS_HOST || '127.0.0.1',
     port: parseInt(process.env.REDIS_PORT ?? '6379', 10) || 6379,
   },

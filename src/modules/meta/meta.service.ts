@@ -26,8 +26,16 @@ export class MetaService {
     this.baseUrl =
       configService.get<string>('meta.baseUrl') ?? 'https://graph.facebook.com';
     this.apiVersion = configService.get<string>('meta.apiVersion') ?? 'v19.0';
-    this.appId = configService.getOrThrow<string>('meta.appId');
-    this.appSecret = configService.getOrThrow<string>('meta.appSecret');
+    this.appId = configService.get<string>('meta.appId') ?? '';
+    this.appSecret = configService.get<string>('meta.appSecret') ?? '';
+  }
+
+  private ensureMetaAppCredentials() {
+    if (!this.appId.length || !this.appSecret.length) {
+      throw new BadRequestException(
+        'Meta app is not configured. Set META_APP_ID and META_APP_SECRET on the server.',
+      );
+    }
   }
 
   createOAuthStateToken(userId: string): string {
@@ -65,6 +73,7 @@ export class MetaService {
       wabaId?: string;
     },
   ) {
+    this.ensureMetaAppCredentials();
     try {
       if (!redirectUri?.length) {
         throw new BadRequestException(
