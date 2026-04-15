@@ -168,6 +168,38 @@ export class ContactsService {
     return { imported, skipped, errors };
   }
 
+  /**
+   * Upsert contacts arriving from the coexistence smb_app_state_sync webhook.
+   * Inserts new contacts tagged 'wa_synced'; updates name on existing ones if we now have it.
+   * Returns counts for logging.
+   */
+  async upsertFromCoexistenceSync(
+    userId: string,
+    contacts: Array<{ phone: string; name: string | null }>,
+  ): Promise<{ imported: number; skipped: number }> {
+    const userObjectId = new Types.ObjectId(userId);
+    let imported = 0;
+    let skipped = 0;
+
+    for (const { phone, name } of contacts) {
+      try {
+        await this.contactModel.findOneAndUpdate(
+          { userId: userObjectId, phone },
+          {
+            $setOnInsert: { userId: userObjectId, phone, name, tags: ['wa_synced'] },
+            ...(name ? { $set: { name } } : {}),
+          },
+          { upsert: true },
+        );
+        imported++;
+      } catch {
+        skipped++;
+      }
+    }
+
+    return { imported, skipped };
+  }
+
   async getAllTags(userId: string): Promise<string[]> {
     const result = await this.contactModel.aggregate([
       { $match: { userId: new Types.ObjectId(userId) } },

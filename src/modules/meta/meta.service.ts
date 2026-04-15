@@ -291,6 +291,30 @@ export class MetaService {
   }
 
   /**
+   * Coexistence: public retry endpoint — re-fires only the sync types that previously failed
+   * (i.e. syncAt is still null). Already-succeeded types are skipped because Meta only allows
+   * one successful smb_app_data call per sync_type per phone registration.
+   */
+  async retryCoexistenceSync(userId: string) {
+    const user = await this.usersService.findByIdWithToken(userId);
+    if (!user?.isWhatsappConnected) {
+      throw new BadRequestException('WhatsApp not connected');
+    }
+    if (!user.metaPhoneNumberId || !user.metaAccessToken) {
+      throw new BadRequestException('Meta credentials missing — reconnect WhatsApp');
+    }
+    const result = await this.initiateCoexistenceSmbAppData(
+      userId,
+      user.metaPhoneNumberId,
+      user.metaAccessToken,
+    );
+    return {
+      message: 'Coexistence sync re-attempted for any previously failed types',
+      coexistenceSync: result,
+    };
+  }
+
+  /**
    * Coexistence: one-shot POST per sync_type to trigger contact + history delivery via webhooks.
    * Skips a type if we already recorded a successful request for this connection.
    */
@@ -330,11 +354,21 @@ export class MetaService {
           res.data?.request_id ?? res.data?.data?.request_id ?? undefined;
         return { ok: true, requestId };
       } catch (error) {
-        const message = axios.isAxiosError(error)
-          ? (error.response?.data as { error?: { message?: string } })?.error
-              ?.message
+        const fb = axios.isAxiosError(error)
+          ? (error.response?.data as {
+              error?: { message?: string; code?: number };
+            })?.error
           : undefined;
-        return { ok: false, error: message || 'smb_app_data request failed' };
+        let errMsg = fb?.message || 'smb_app_data request failed';
+        if (typeof fb?.code === 'number') {
+          errMsg = `${errMsg} (#${fb.code})`;
+        }
+        // Meta: phone not registered on Cloud API for this token/WABA — fix in Business Manager / registration, not in this app.
+        if (fb?.code === 133010) {
+          errMsg +=
+            ' — Finish WhatsApp Cloud API phone registration for this number (Meta Business settings / POST phone register per Meta docs). Coexistence sync only works once the number is active on Cloud API.';
+        }
+        return { ok: false, error: errMsg };
       }
     };
 

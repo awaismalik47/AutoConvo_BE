@@ -133,4 +133,15 @@ export class MetaController {
   phoneInfo(@CurrentUser() user: UserDocument) {
     return this.metaService.getPhoneNumberInfo(user._id.toString());
   }
+
+  /**
+   * Re-fires coexistence smb_app_data for any sync type that previously failed.
+   * Already-succeeded syncs (contactsSyncAt / historySyncAt are set) are skipped —
+   * Meta only allows one successful call per type per phone registration.
+   */
+  @Post('sync')
+  @UseGuards(JwtAuthGuard)
+  retrySync(@CurrentUser() user: UserDocument) {
+    return this.metaService.retryCoexistenceSync(user._id.toString());
+  }
 }

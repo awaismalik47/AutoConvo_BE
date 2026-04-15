@@ -58,21 +58,21 @@ export class User {
   whatsappConnectionMode: WhatsappConnectionMode | null;
 
   /** Set after successful POST .../smb_app_data (contacts); Meta allows one request per type. */
-  @Prop({ default: null })
+  @Prop({ type: Date, default: null })
   coexistenceContactsSyncAt: Date | null;
 
   /** Set after successful POST .../smb_app_data (history). */
-  @Prop({ default: null })
+  @Prop({ type: Date, default: null })
   coexistenceHistorySyncAt: Date | null;
 
-  @Prop({ default: null })
+  @Prop({ type: String, default: null })
   coexistenceContactsSyncRequestId: string | null;
 
-  @Prop({ default: null })
+  @Prop({ type: String, default: null })
   coexistenceHistorySyncRequestId: string | null;
 
   /** Meta recommends completing initial sync within 24h of onboarding (informational). */
-  @Prop({ default: null })
+  @Prop({ type: Date, default: null })
   coexistenceSyncDeadlineAt: Date | null;
 
   @Prop({ default: null })

@@ -97,6 +97,14 @@ async function bootstrap() {
     .map((s) => normalizeOrigin(s))
     .filter(Boolean);
 
+  /**
+   * CORS allowlist (backend / infra — change here or via env, then restart/redeploy):
+   * - `FRONTEND_URL` (from Config) and `CORS_ORIGINS` (comma-separated) are merged in.
+   * - Use the exact SPA origin: scheme + host; trailing slashes are stripped by `normalizeOrigin`.
+   * - `enableCors` + `preflightCorsMiddleware` apply to all routes, including OPTIONS for
+   *   `POST /api/v1/auth/login` and every other `/api/v1/*` path (Nest does not need per-route CORS).
+   * - If ngrok returns HTML for OPTIONS, fix the tunnel / ngrok header; the allowlist alone cannot fix that.
+   */
   const allowedOrigins = new Set<string>([
     'https://autoconvo-lgpj.onrender.com',
     'http://localhost:4200',

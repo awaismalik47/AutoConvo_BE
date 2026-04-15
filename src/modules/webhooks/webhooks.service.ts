@@ -6,6 +6,7 @@ import { User, UserDocument } from '../users/schemas/user.schema';
 import { MessagesService } from '../messages/messages.service';
 import { MessageStatus } from '../messages/schemas/message.schema';
 import { ChatbotService } from '../chatbot/chatbot.service';
+import { ContactsService } from '../contacts/contacts.service';
 
 @Injectable()
 export class WebhooksService {
@@ -13,6 +14,7 @@ export class WebhooksService {
 
   constructor(
     @InjectModel(User.name) private userModel: Model<UserDocument>,
+    private contactsService: ContactsService,
     private messagesService: MessagesService,
     private configService: ConfigService,
     private chatbotService: ChatbotService,
@@ -144,9 +146,35 @@ export class WebhooksService {
     user: UserDocument,
     value: Record<string, unknown>,
   ) {
+    // Meta delivers contacts from the WA Business App in state_sync chunks.
+    // Each chunk may contain a contacts array with { wa_id, profile: { name } }.
     const sync = value.state_sync as unknown[] | undefined;
     this.logger.log(
-      `smb_app_state_sync user=${user._id.toString()} items=${sync?.length ?? 0}`,
+      `smb_app_state_sync user=${user._id.toString()} chunks=${sync?.length ?? 0}`,
+    );
+
+    const normalized: Array<{ phone: string; name: string | null }> = [];
+    for (const chunk of sync ?? []) {
+      const c = chunk as { contacts?: unknown[] };
+      for (const item of c.contacts ?? []) {
+        const contact = item as {
+          wa_id?: string;
+          profile?: { name?: string };
+        };
+        const phone = contact.wa_id?.trim();
+        if (!phone) continue;
+        normalized.push({ phone, name: contact.profile?.name?.trim() || null });
+      }
+    }
+
+    const { imported, skipped } =
+      await this.contactsService.upsertFromCoexistenceSync(
+        user._id.toString(),
+        normalized,
+      );
+
+    this.logger.log(
+      `smb_app_state_sync contacts upserted=${imported} skipped=${skipped} user=${user._id.toString()}`,
     );
   }
 
