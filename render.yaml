@@ -6,6 +6,7 @@ services:
     name: autoconvo-api
     runtime: node
     plan: free
-    buildCommand: npm ci && NODE_OPTIONS=--max-old-space-size=1024 npm run build
+    # SWC build uses less RAM than tsc; raise heap if OOM persists (or upgrade instance)
+    buildCommand: npm ci && NODE_OPTIONS=--max-old-space-size=4096 npm run build
     startCommand: npm run start:prod
     healthCheckPath: /api/v1/health
