@@ -75,17 +75,17 @@ export class MetaService {
   ) {
     this.ensureMetaAppCredentials();
     try {
-      if (!redirectUri?.length) {
-        throw new BadRequestException(
-          'redirect_uri is required and must match the OAuth dialog redirect_uri',
-        );
-      }
+      // redirect_uri must be included only for the full-page OAuth redirect flow.
+      // The JS SDK / Embedded Signup postMessage code is issued without a redirect_uri,
+      // so including one causes Meta to return "redirect_uri mismatch".
       const params: Record<string, string> = {
         client_id: this.appId,
         client_secret: this.appSecret,
         code,
-        redirect_uri: redirectUri,
       };
+      if (redirectUri?.length) {
+        params.redirect_uri = redirectUri;
+      }
       const shortTokenRes = await axios.get(
         `${this.baseUrl}/oauth/access_token`,
         {

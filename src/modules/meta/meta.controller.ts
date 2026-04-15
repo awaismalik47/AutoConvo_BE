@@ -24,10 +24,14 @@ class ConnectWhatsAppDto {
   @IsNotEmpty()
   code: string;
 
-  /** Must match the `redirect_uri` used in the Facebook OAuth dialog (exact string, including trailing slash). */
+  /**
+   * Only required for the full-page OAuth redirect flow.
+   * Omit when using the JS SDK / Embedded Signup postMessage flow — Meta does not
+   * use a redirect_uri internally for that code and including one causes a mismatch error.
+   */
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  redirectUri: string;
+  redirectUri?: string;
 
   /** Omit or `coexistence` only — this product supports WhatsApp Coexistence (existing Business App number) only. */
   @IsOptional()
