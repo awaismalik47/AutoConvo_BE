@@ -38,10 +38,15 @@ class ConnectWhatsAppDto {
   @IsIn([WhatsappConnectionMode.COEXISTENCE])
   connectionMode?: WhatsappConnectionMode;
 
-  /** WABA id from Embedded Signup event when using Coexistence — avoids extra Graph discovery when provided. */
+  /** WABA id from Embedded Signup postMessage event — avoids extra Graph discovery when provided. */
   @IsOptional()
   @IsString()
   wabaId?: string;
+
+  /** Phone number id from Embedded Signup postMessage event — avoids WABA phone lookup when provided. */
+  @IsOptional()
+  @IsString()
+  phoneNumberId?: string;
 }
 
 @Controller('meta')
@@ -116,6 +121,7 @@ export class MetaController {
       {
         connectionMode: body.connectionMode,
         wabaId: body.wabaId,
+        phoneNumberId: body.phoneNumberId,
       },
     );
   }

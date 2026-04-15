@@ -71,6 +71,7 @@ export class MetaService {
     options?: {
       connectionMode?: WhatsappConnectionMode;
       wabaId?: string;
+      phoneNumberId?: string;
     },
   ) {
     this.ensureMetaAppCredentials();
@@ -156,21 +157,54 @@ export class MetaService {
         resolvedWabaId = waba.id;
       }
 
-      const phoneRes = await axios.get(
-        `${this.baseUrl}/${this.apiVersion}/${resolvedWabaId}/phone_numbers`,
-        {
-          params: {
-            access_token: longToken,
-            fields: 'id,display_phone_number,verified_name,status',
-          },
-        },
-      );
-
-      const phoneList = phoneRes.data?.data;
-      if (!phoneList || phoneList.length === 0) {
-        throw new BadRequestException('No phone number found on WABA');
+      // Subscribe the app to this WABA's webhooks so Meta delivers events to our webhook URL.
+      // Required for receiving messages, status updates, and coexistence sync webhooks.
+      try {
+        await axios.post(
+          `${this.baseUrl}/${this.apiVersion}/${resolvedWabaId}/subscribed_apps`,
+          {},
+          { headers: { Authorization: `Bearer ${longToken}` } },
+        );
+      } catch (subErr) {
+        // Non-fatal — log but continue. Webhooks may already be subscribed.
+        const subMsg = axios.isAxiosError(subErr)
+          ? (subErr.response?.data as { error?: { message?: string } })?.error
+              ?.message
+          : undefined;
+        console.warn(`WABA webhook subscription warning: ${subMsg ?? 'unknown'}`);
       }
-      const phone = phoneList[0];
+
+      // If phone_number_id came directly from the Embedded Signup postMessage, use it.
+      // Otherwise fetch it from the WABA to avoid an extra round-trip.
+      let phone: { id: string; display_phone_number: string; verified_name: string };
+
+      if (options?.phoneNumberId?.length) {
+        const phoneRes = await axios.get(
+          `${this.baseUrl}/${this.apiVersion}/${options.phoneNumberId}`,
+          {
+            params: {
+              access_token: longToken,
+              fields: 'id,display_phone_number,verified_name,status',
+            },
+          },
+        );
+        phone = phoneRes.data;
+      } else {
+        const phoneRes = await axios.get(
+          `${this.baseUrl}/${this.apiVersion}/${resolvedWabaId}/phone_numbers`,
+          {
+            params: {
+              access_token: longToken,
+              fields: 'id,display_phone_number,verified_name,status',
+            },
+          },
+        );
+        const phoneList = phoneRes.data?.data;
+        if (!phoneList || phoneList.length === 0) {
+          throw new BadRequestException('No phone number found on WABA');
+        }
+        phone = phoneList[0];
+      }
 
       const nowPlus24h = new Date(Date.now() + 24 * 60 * 60 * 1000);
       await this.usersService.updateMetaCredentials(userId, {
